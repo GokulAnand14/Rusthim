@@ -1,0 +1,9 @@
+/target/
+.rusthim_cache/
+*.mp4
+*.mkv
+*.avi
+*.exe
+*.pdb
+.DS_Store
+Thumbs.db

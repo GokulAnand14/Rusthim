@@ -1,0 +1,13 @@
+[package]
+name = "rusthim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rusthim-core = { path = "../rusthim-core" }
+rusthim-anim = { path = "../rusthim-anim" }
+rusthim-text = { path = "../rusthim-text" }
+rusthim-plot = { path = "../rusthim-plot" }
+rusthim-render = { path = "../rusthim-render" }
+glam.workspace = true

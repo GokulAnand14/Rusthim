@@ -1,0 +1,10 @@
+[package]
+name = "rusthim-anim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rusthim-core = { path = "../rusthim-core" }
+glam.workspace = true
+rayon.workspace = true
