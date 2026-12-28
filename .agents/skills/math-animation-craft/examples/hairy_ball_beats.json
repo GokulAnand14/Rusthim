@@ -1,0 +1,17 @@
+[
+  {
+    "id": "hook",
+    "text": "Imagine a sphere covered in hair, standing straight out in every direction.",
+    "pause_after": 0.45
+  },
+  {
+    "id": "comb",
+    "text": "Try to comb every single hair flat against the surface without creating a swirl or a bald spot.",
+    "pause_after": 0.5
+  },
+  {
+    "id": "pole_reveal",
+    "text": "No matter how clever your pattern is, at least one point must have a zero vector.",
+    "pause_after": 0.8
+  }
+]

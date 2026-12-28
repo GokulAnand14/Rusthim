@@ -96,6 +96,7 @@ cargo run --release -p rusthim-cli -- inspect --scene showcase --out storyboard.
 - **2D & 3D Unified Pipeline**: Planar and 3D cubic Bezier `VMobject`s (`Circle`, `Square`, `Star`, `Polygon`, `Arrow`, `Brace`, `SurroundingRectangle`, `BackgroundRectangle`, `Underline`, `Cross`) render alongside depth-tested shaded `Mesh3D` surfaces (`Surface3D`, `Sphere`, `Torus`, `Cube`, `Prism`, `Cylinder`, `Cone`, `Arrow3D`), `MeshTransform`, and `fixed_in_frame` HUD overlays.
 - **Typography, SVG, and Cached LaTeX**: Outlines system TrueType/OpenType fonts via `ttf-parser` + `fontdb`, parses arbitrary SVGs via `usvg`, and compiles `MathTex` / `Tex` through `latex` + `dvisvgm --no-fonts` with SHA-256 disk + memory caching.
 - **Plotting & Dynamical Systems**: `NumberLine`, `Axes`, `NumberPlane` (nonlinear conformal warping), `ThreeDAxes`, smooth Catmull-Rom curve fitting, Riemann rectangles, areas, tangent lines, `DecimalNumber`, `TracedPath`, `ValueTracker`, updaters, and `always_redraw`.
+- **AI Craft Skill + Kokoro-82M TTS** ([`.agents/skills/math-animation-craft`](.agents/skills/math-animation-craft/SKILL.md)): Teaches AI agents 3Blue1Brown visual pedagogy (intuition before symbols, continuity over slide-deck wipeouts, semantic color, intentional pacing) and includes [`kokoro_tts.py`](.agents/skills/math-animation-craft/scripts/kokoro_tts.py) for lightweight ONNX voiceover synthesis, beat-timing JSON, SRT subtitles, and FFmpeg audio muxing.
 
 ---
 
