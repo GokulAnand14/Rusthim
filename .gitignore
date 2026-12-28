@@ -1,5 +1,7 @@
 /target/
 .rusthim_cache/
+__pycache__/
+*.pyc
 *.mp4
 !docs/assets/*.mp4
 *.mkv
