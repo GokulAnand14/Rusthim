@@ -79,6 +79,7 @@ struct CachedVectorGpu {
 
 struct CachedMeshGpu {
     version: u64,
+    vert_count: usize,
     vb: wgpu::Buffer,
     ib: wgpu::Buffer,
     indices: u32,
@@ -745,7 +746,7 @@ impl GpuRenderer {
                 .map(|c| c.version != mesh.geometry_version)
                 .unwrap_or(true);
             if needs_upload {
-                self.upload_mesh(device, mesh);
+                self.upload_mesh(device, queue, mesh);
             }
             let inst_idx = mesh_instances.len() as u32;
             let model_f32: Mat4 = mesh.transform.as_mat4();
@@ -905,11 +906,20 @@ impl GpuRenderer {
         stats
     }
 
-    fn upload_mesh(&mut self, device: &wgpu::Device, mesh: &Mesh3D) {
+    fn upload_mesh(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, mesh: &Mesh3D) {
+        let verts = mesh.vertices();
+        if let Some(existing) = self.mesh_cache.get_mut(&mesh.id)
+            && existing.vert_count == verts.len()
+            && existing.indices as usize == mesh.indices().len()
+        {
+            queue.write_buffer(&existing.vb, 0, bytemuck::cast_slice(verts));
+            existing.version = mesh.geometry_version;
+            return;
+        }
         let vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("mesh_vb"),
-            contents: bytemuck::cast_slice(mesh.vertices()),
-            usage: wgpu::BufferUsages::VERTEX,
+            contents: bytemuck::cast_slice(verts),
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         });
         let ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("mesh_ib"),
@@ -931,6 +941,7 @@ impl GpuRenderer {
             mesh.id,
             CachedMeshGpu {
                 version: mesh.geometry_version,
+                vert_count: verts.len(),
                 vb,
                 ib,
                 indices: mesh.indices().len() as u32,

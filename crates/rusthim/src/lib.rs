@@ -10,8 +10,8 @@ pub mod prelude {
     pub use glam::{DVec3, dvec3};
     pub use rusthim_anim::{
         AnimateValue, Animation, AnimationGroup, CameraMove, Create, FadeIn, FadeOut, Flash,
-        Circumscribe, GrowFromCenter, Indicate, MHandle, MeshFadeIn, MeshRotate, MoveTo, Rotate,
-        Scale, Scene, Shift, Transform, Uncreate, VHandle, Write,
+        Circumscribe, GrowFromCenter, Indicate, MHandle, MeshFadeIn, MeshRotate, MeshTransform,
+        MoveTo, Rotate, Scale, Scene, Shift, Transform, Uncreate, VHandle, Write,
     };
     pub use rusthim_core::{
         Annulus, Arc, Arrow, Arrow3D, BG_DARK, BLACK, BLUE, BLUE_A, BLUE_B, BLUE_C, BLUE_D,

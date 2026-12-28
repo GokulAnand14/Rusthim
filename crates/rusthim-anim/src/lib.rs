@@ -4,9 +4,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::{DMat4, DVec3};
+use rayon::prelude::*;
 use rusthim_core::{
-    BezierPath, Camera, Color, Line, Mesh3D, MobjectId, RateFunc, Rectangle, VMobject,
-    ValueTracker, YELLOW,
+    BezierPath, Camera, Color, Line, Mesh3D, MeshGeometry, MobjectId, RateFunc, Rectangle,
+    VMobject, ValueTracker, Vertex3D, YELLOW,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -1555,6 +1556,108 @@ impl Animation for MeshFadeIn {
         if let Some(m) = state.get_m_mut(self.target) {
             m.visible = true;
             m.material.opacity = self.target_opacity * alpha as f32;
+        }
+    }
+    fn clone_box(&self) -> Box<dyn Animation> {
+        Box::new(self.clone())
+    }
+}
+
+/// Morphs a `Mesh3D` smoothly into a target `Mesh3D` with matching vertex topology.
+#[derive(Debug, Clone)]
+pub struct MeshTransform {
+    pub source: MobjectId,
+    pub target_mesh: Mesh3D,
+    pub duration: f64,
+    pub rate_func: RateFunc,
+    start_verts: Vec<Vertex3D>,
+    end_verts: Vec<Vertex3D>,
+}
+
+impl MeshTransform {
+    pub fn new(source: MHandle, target: Mesh3D) -> Self {
+        Self {
+            source: source.0,
+            target_mesh: target,
+            duration: 1.5,
+            rate_func: RateFunc::Smooth,
+            start_verts: Vec::new(),
+            end_verts: Vec::new(),
+        }
+    }
+
+    pub fn with_duration(mut self, d: f64) -> Self {
+        self.duration = d.max(1e-4);
+        self
+    }
+
+    pub fn with_rate_func(mut self, rf: RateFunc) -> Self {
+        self.rate_func = rf;
+        self
+    }
+}
+
+impl Animation for MeshTransform {
+    fn duration(&self) -> f64 {
+        self.duration
+    }
+    fn rate_func(&self) -> RateFunc {
+        self.rate_func
+    }
+    fn setup(&mut self, state: &mut SceneEvalState) {
+        if let Some(m) = state.get_m_mut(self.source) {
+            self.start_verts = m.vertices().to_vec();
+            self.end_verts = self.target_mesh.vertices().to_vec();
+            m.visible = true;
+        }
+    }
+    fn apply(&mut self, state: &mut SceneEvalState, alpha: f64) {
+        let a = alpha.clamp(0.0, 1.0) as f32;
+        if let Some(m) = state.get_m_mut(self.source) {
+            m.visible = true;
+            let count = self.start_verts.len().min(self.end_verts.len());
+            let new_verts: Vec<Vertex3D> = (0..count)
+                .into_par_iter()
+                .map(|i| {
+                    let s = &self.start_verts[i];
+                    let e = &self.end_verts[i];
+                    let nx = s.normal[0] + (e.normal[0] - s.normal[0]) * a;
+                    let ny = s.normal[1] + (e.normal[1] - s.normal[1]) * a;
+                    let nz = s.normal[2] + (e.normal[2] - s.normal[2]) * a;
+                    let nlen = (nx * nx + ny * ny + nz * nz).sqrt().max(1e-6);
+                    Vertex3D {
+                        position: [
+                            s.position[0] + (e.position[0] - s.position[0]) * a,
+                            s.position[1] + (e.position[1] - s.position[1]) * a,
+                            s.position[2] + (e.position[2] - s.position[2]) * a,
+                        ],
+                        normal: [nx / nlen, ny / nlen, nz / nlen],
+                        color: [
+                            s.color[0] + (e.color[0] - s.color[0]) * a,
+                            s.color[1] + (e.color[1] - s.color[1]) * a,
+                            s.color[2] + (e.color[2] - s.color[2]) * a,
+                            s.color[3] + (e.color[3] - s.color[3]) * a,
+                        ],
+                    }
+                })
+                .collect();
+            m.geometry = Arc::new(MeshGeometry {
+                vertices: new_verts,
+                indices: m.geometry.indices.clone(),
+                wire_indices: m.geometry.wire_indices.clone(),
+            });
+            let mut z = m.geometry_version.wrapping_add(alpha.to_bits() ^ 0x3D7A_1101);
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            m.geometry_version = z ^ (z >> 31);
+        }
+    }
+    fn finish(&mut self, state: &mut SceneEvalState) {
+        if let Some(m) = state.get_m_mut(self.source) {
+            m.visible = true;
+            m.geometry = self.target_mesh.geometry.clone();
+            let mut z = m.geometry_version.wrapping_add(0x3D7A_FFFF);
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            m.geometry_version = z ^ (z >> 31);
         }
     }
     fn clone_box(&self) -> Box<dyn Animation> {

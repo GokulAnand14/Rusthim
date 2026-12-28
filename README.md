@@ -10,7 +10,26 @@ Powered by `wgpu` (4× MSAA + Depth), `lyon` parallel Bezier tessellation, `rayo
 
 ---
 
-## Showcase
+## Featured: 3Blue1Brown Hairy Ball Theorem (`_2026/hairy_ball`)
+
+Ported from 3Blue1Brown's [`_2026/hairy_ball`](https://github.com/3b1b/videos/tree/master/_2026/hairy_ball): **6,000 Fibonacci-lattice 3D tangent hairs** comb smoothly from a radial hedgehog into the stereographic dipole field, revealing the unavoidable north-pole singularity — rendered end-to-end at 1080p60 in **4.53 s** (**672.6 FPS** raw GPU).
+
+<p align="center">
+  <img src="docs/assets/hairy_ball.gif" alt="Hairy Ball Theorem Combing Animation" width="72%">
+</p>
+
+<p align="center">
+  <img src="docs/assets/hairy_ball_spiky.png" alt="Radial Hedgehog State (6,000 hairs)" width="49%">
+  <img src="docs/assets/hairy_ball_combed.png" alt="Combed Stereographic Dipole & Pole Singularity" width="49%">
+</p>
+
+<p align="center">
+  <a href="docs/assets/hairy_ball.mp4">Watch / Download 1080p60 MP4 (<code>docs/assets/hairy_ball.mp4</code>)</a>
+</p>
+
+---
+
+## Showcase Gallery
 
 All animations and snapshots below were rendered directly by **Rusthim**:
 
@@ -39,18 +58,20 @@ Measured end-to-end (process launch → finished `1920×1080 @ 60fps` MP4) on an
   <img src="docs/assets/benchmark.svg" alt="Rusthim vs ManimGX vs ManimCE Benchmark Chart" width="100%">
 </p>
 
-| Scene | Resolution / FPS | Rusthim (`libx264 fast`) | ManimGX `0.1.1` (`fast`) | ManimCE `0.19.2` (`-qh`) | Speedup vs ManimGX |
+| Scene | Resolution / Complexity | Rusthim (`libx264 fast`) | ManimGX `0.1.1` (`fast`) | ManimCE `0.19.2` (`-qh`) | Speedup vs ManimGX |
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | **Morph & Math** | 1080p60 (`360–361` frames) | **3.70 s** (`2.64 s` internal) | `8.88 s` (`5.6 s` internal) | `12.04 s` *(Text fallback)* | **2.40× faster** |
 | **Calculus & Live Tangent** | 1080p60 (`486`f Rusthim / `360`f GX,CE) | **4.76 s** (`102.1` wall fps) | `4.82 s` (`74.7` wall fps) | `12.84 s` *(Text fallback)* | **1.37× higher wall fps** |
 | **3D Surface & Orbit** | 1080p60 (`56×56` Rusthim / `36×36` GX,CE) | **4.43 s** (`3.35 s` internal) | `14.03 s` (`12.1 s` internal) | `> 240 s` *(timed out)* | **3.17× faster** |
+| **Hairy Ball (3b1b)** | 1080p60 (`6,000` 3D hairs Rusthim / `2,000` `Line` GX,CE) | **4.53 s** (`3.53 s` internal) | `10.28 s` *(`Line3D` >120 s)* | `> 60 s` *(timed out)* | **2.27× faster (3× hairs)** |
 | **Lorenz Strange Attractor** | 1080p60 (`330` frames) | **4.90 s** (`2.48 s` internal) | — | — | — |
 
 ### Raw Headless GPU Frame Throughput (`rusthim bench --frames 300 --width 1920 --height 1080`)
 
-- **Rusthim Showcase**: **1,003.7 FPS** (`0.128 ms` CPU scene eval · `0.848 ms` GPU render+submit)
 - **3D Surface & Orbiting Camera**: **1,123.3 FPS** (`0.074 ms` CPU eval · `0.799 ms` GPU render+submit)
 - **Fourier Epicycles** (`always_redraw` every frame): **1,087.4 FPS** (`0.050 ms` CPU eval · `0.854 ms` GPU render+submit)
+- **Rusthim Showcase**: **1,003.7 FPS** (`0.128 ms` CPU eval · `0.848 ms` GPU render+submit)
+- **Hairy Ball Theorem (`6,000` 3D hairs)**: **672.6 FPS** (`0.589 ms` CPU eval · `0.844 ms` GPU render+submit)
 
 ---
 
@@ -72,9 +93,9 @@ cargo run --release -p rusthim-cli -- inspect --scene showcase --out storyboard.
 
 - **Real-Time Interactive Player (`winit` + `egui`)**: Scrub backward/forward at any timestamp, play/pause (`Space`), step frames (`Left`/`Right`), change speed (`0.5×–4×`), drag to orbit 3D camera, right-drag to pan, scroll to zoom, and reset (`R`) while watching live FPS/triangle telemetry.
 - **Zero-Stall Triple-Buffered Exporter**: Overlaps CPU scene evaluation, parallel `rayon` Bezier tessellation, `wgpu` 4× MSAA rasterization, 3-slot async DMA readback, and a dedicated FFmpeg writer thread for MP4 (`libx264` / `h264_nvenc`) and two-pass palette GIF export.
-- **2D & 3D Unified Pipeline**: Planar and 3D cubic Bezier `VMobject`s (`Circle`, `Square`, `Star`, `Polygon`, `Arrow`, `Brace`, `SurroundingRectangle`, `BackgroundRectangle`, `Underline`, `Cross`) render alongside depth-tested shaded `Mesh3D` surfaces (`Surface3D`, `Sphere`, `Torus`, `Cube`, `Prism`, `Cylinder`, `Cone`, `Arrow3D`) and `fixed_in_frame` HUD overlays.
+- **2D & 3D Unified Pipeline**: Planar and 3D cubic Bezier `VMobject`s (`Circle`, `Square`, `Star`, `Polygon`, `Arrow`, `Brace`, `SurroundingRectangle`, `BackgroundRectangle`, `Underline`, `Cross`) render alongside depth-tested shaded `Mesh3D` surfaces (`Surface3D`, `Sphere`, `Torus`, `Cube`, `Prism`, `Cylinder`, `Cone`, `Arrow3D`), `MeshTransform`, and `fixed_in_frame` HUD overlays.
 - **Typography, SVG, and Cached LaTeX**: Outlines system TrueType/OpenType fonts via `ttf-parser` + `fontdb`, parses arbitrary SVGs via `usvg`, and compiles `MathTex` / `Tex` through `latex` + `dvisvgm --no-fonts` with SHA-256 disk + memory caching.
-- **Plotting & Dynamical Systems**: `NumberLine`, `Axes`, `NumberPlane` (nonlinear conformal warping), `ThreeDAxes`, smooth Catmull-Rom curve fitting, Riemann rectangles, shaded areas, tangent lines, `DecimalNumber`, `TracedPath`, `ValueTracker`, updaters, and `always_redraw`.
+- **Plotting & Dynamical Systems**: `NumberLine`, `Axes`, `NumberPlane` (nonlinear conformal warping), `ThreeDAxes`, smooth Catmull-Rom curve fitting, Riemann rectangles, areas, tangent lines, `DecimalNumber`, `TracedPath`, `ValueTracker`, updaters, and `always_redraw`.
 
 ---
 
@@ -84,22 +105,22 @@ cargo run --release -p rusthim-cli -- inspect --scene showcase --out storyboard.
 
 ```powershell
 # Interactive real-time 2D/3D GPU preview window
+cargo run --release -p rusthim-cli -- preview --scene hairy_ball
 cargo run --release -p rusthim-cli -- preview --scene showcase
-cargo run --release -p rusthim-cli -- preview --scene surface3d
 
-# List built-in scenes (showcase, calculus, fourier, warp, surface3d, lorenz)
+# List built-in scenes (showcase, calculus, fourier, warp, surface3d, lorenz, hairy_ball)
 cargo run --release -p rusthim-cli -- list
 
 # Render 1080p60 MP4 or 720p30 GIF
-cargo run --release -p rusthim-cli -- render --scene calculus --quality high --out calculus.mp4
+cargo run --release -p rusthim-cli -- render --scene hairy_ball --quality high --out hairy_ball.mp4
 cargo run --release -p rusthim-cli -- render --scene fourier --quality medium --out fourier.gif
 
 # Single-frame PNG snapshot & storyboard inspection
-cargo run --release -p rusthim-cli -- snapshot --scene lorenz --time 4.5 --out lorenz.png
+cargo run --release -p rusthim-cli -- snapshot --scene hairy_ball --time 4.6 --out hairy_ball.png
 cargo run --release -p rusthim-cli -- inspect --scene showcase --out storyboard.png
 
 # Headless 1080p GPU throughput benchmark
-cargo run --release -p rusthim-cli -- bench --scene showcase --frames 300
+cargo run --release -p rusthim-cli -- bench --scene hairy_ball --frames 300
 ```
 
 ### Rust API Example
@@ -129,9 +150,9 @@ fn main() {
 | Crate | Responsibility |
 | :--- | :--- |
 | [`rusthim-core`](crates/rusthim-core) | 64-bit cubic Bezier paths, `VMobject`/`VGroup`, shapes, `Mesh3D` primitives, `Camera`, `RateFunc`, lock-free `ValueTracker` |
-| [`rusthim-anim`](crates/rusthim-anim) | Random-access deterministic `Scene` evaluator, `Create`/`Write`/`Transform`/`Indicate`/`CameraMove`, `always_redraw`, updaters |
+| [`rusthim-anim`](crates/rusthim-anim) | Random-access deterministic `Scene` evaluator, `Create`/`Write`/`Transform`/`MeshTransform`/`Indicate`/`CameraMove`, `always_redraw`, updaters |
 | [`rusthim-text`](crates/rusthim-text) | `Text` (`fontdb` + `ttf-parser`), `SVGMobject` (`usvg`), SHA-256 cached `latex` + `dvisvgm` (`MathTex`, `Tex`) |
 | [`rusthim-plot`](crates/rusthim-plot) | `NumberLine`, `Axes`, `NumberPlane`, `ThreeDAxes`, Catmull-Rom curves, Riemann rectangles, areas, `DecimalNumber`, `TracedPath` |
 | [`rusthim-render`](crates/rusthim-render) | `wgpu` 4× MSAA 2D/3D GPU renderer, decoupled fill/stroke `lyon`+`rayon` cache, `winit`+`egui` player, triple-buffered FFmpeg exporter, `inspect` |
 | [`rusthim`](crates/rusthim) | Ergonomic `rusthim::prelude::*` facade crate |
-| [`rusthim-cli`](crates/rusthim-cli) | `rusthim` binary (`preview`, `render`, `snapshot`, `inspect`, `bench`, `list`) + 6 showcase scenes |
+| [`rusthim-cli`](crates/rusthim-cli) | `rusthim` binary (`preview`, `render`, `snapshot`, `inspect`, `bench`, `list`) + 7 showcase scenes |

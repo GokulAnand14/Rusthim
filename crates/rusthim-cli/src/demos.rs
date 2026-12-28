@@ -3,7 +3,7 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 use rusthim::prelude::*;
 
 pub fn scene_names() -> &'static [&'static str] {
-    &["showcase", "calculus", "fourier", "warp", "surface3d", "lorenz"]
+    &["showcase", "calculus", "fourier", "warp", "surface3d", "lorenz", "hairy_ball"]
 }
 
 pub fn build_scene(name: &str) -> Option<Scene> {
@@ -14,6 +14,7 @@ pub fn build_scene(name: &str) -> Option<Scene> {
         "warp" => Some(complex_warp_scene()),
         "surface3d" => Some(surface_3d_scene()),
         "lorenz" => Some(lorenz_scene()),
+        "hairy_ball" => Some(hairy_ball_scene()),
         _ => None,
     }
 }
@@ -475,6 +476,160 @@ pub fn lorenz_scene() -> Scene {
         Box::new(Create::new(b_h).with_duration(4.5).with_rate_func(RateFunc::Linear)),
     ]);
     scene.wait(1.0);
+    scene.stop_ambient_camera_rotation();
+    scene
+}
+
+/// Port of 3Blue1Brown's `_2026/hairy_ball` (`SingleNullPointHairyBall`):
+/// 6,000 Fibonacci-sampled tangent hairs on S^2 combing down into the stereographic dipole field,
+/// exposing the unavoidable single singularity ("cowlick") at the north pole.
+pub fn hairy_ball_scene() -> Scene {
+    use rusthim::core::{MeshGeometry, Vertex3D};
+    use std::sync::Arc;
+
+    let mut scene = Scene::new("Hairy Ball Theorem (3b1b)");
+    scene.set_background(Color::from_hex("#080B12").unwrap());
+    scene.set_camera_orientation(76.0_f64.to_radians(), -42.0_f64.to_radians(), 0.0);
+
+    let radius = 2.25_f64;
+    let sphere = Sphere::new(radius, 48, 32)
+        .with_color(Color::from_hex("#1B2538").unwrap())
+        .with_opacity(1.0)
+        .with_wireframe(Some(Color::rgba(0.45, 0.70, 0.95, 0.14)));
+    scene.add_mesh(sphere);
+
+    // Golden-angle Fibonacci lattice on unit sphere
+    let n_hairs = 6_000usize;
+    let golden_angle = PI * (5.0_f64.sqrt() - 1.0);
+
+    let build_hair_mesh = |combed: bool| -> Mesh3D {
+        let mut vertices = Vec::with_capacity(n_hairs * 4);
+        let mut indices = Vec::with_capacity(n_hairs * 6);
+
+        for i in 0..n_hairs {
+            let z = 1.0 - (i as f64 / (n_hairs - 1) as f64) * 2.0;
+            let r_xy = (1.0 - z * z).max(0.0).sqrt();
+            let theta = golden_angle * i as f64;
+            let p_unit = dvec3(theta.cos() * r_xy, theta.sin() * r_xy, z);
+            let root = p_unit * (radius + 0.015);
+
+            // Stereographic projection from north pole (0, 0, 1) of rightward 2D field (1, 0)
+            let dir = if !combed {
+                p_unit
+            } else {
+                let denom = (1.0 - z).max(1e-4);
+                let u = p_unit.x / denom;
+                let v = p_unit.y / denom;
+                let r2 = u * u + v * v;
+                let d2 = (1.0 + r2) * (1.0 + r2);
+                let raw = dvec3(
+                    2.0 * (1.0 + v * v - u * u) / d2,
+                    -4.0 * u * v / d2,
+                    4.0 * u / d2,
+                );
+                // Project cleanly onto tangent plane and normalize
+                let tan = raw - p_unit * raw.dot(p_unit);
+                tan.normalize_or(dvec3(1.0, 0.0, 0.0))
+            };
+
+            let pole_taper = if combed && z > 0.85 {
+                1.0 - ((z - 0.85) / 0.15).clamp(0.0, 1.0) * 0.72
+            } else {
+                1.0
+            };
+            let len = 0.36 * pole_taper;
+            let tip = root + dir * len;
+
+            // Crossed 3D ribbon blade so each hair stays crisp from any 3D orbit angle
+            let side1 = dir.cross(p_unit).normalize_or(dvec3(0.0, 1.0, 0.0));
+            let side2 = dir.cross(side1).normalize_or(p_unit);
+            let w = 0.016 * pole_taper.max(0.4);
+
+            let col = if !combed {
+                BLUE_C.lerp(BLUE_A, ((z + 1.0) * 0.5) as f32)
+            } else if z > 0.82 {
+                let t = ((z - 0.82) / 0.18).clamp(0.0, 1.0) as f32;
+                TEAL_B.lerp(GOLD, t)
+            } else {
+                BLUE_C.lerp(TEAL_B, ((z + 1.0) * 0.5) as f32)
+            };
+            let c_arr = col.to_linear_array();
+            let c_tip = col.lighten(0.35).to_linear_array();
+
+            let n_arr = [
+                (p_unit.x as f32),
+                (p_unit.y as f32),
+                (p_unit.z as f32),
+            ];
+            let base = vertices.len() as u32;
+            let p_a = root - side1 * w;
+            let p_b = root + side1 * w;
+            let p_c = root + side2 * w;
+            vertices.push(Vertex3D {
+                position: [p_a.x as f32, p_a.y as f32, p_a.z as f32],
+                normal: n_arr,
+                color: c_arr,
+            });
+            vertices.push(Vertex3D {
+                position: [p_b.x as f32, p_b.y as f32, p_b.z as f32],
+                normal: n_arr,
+                color: c_arr,
+            });
+            vertices.push(Vertex3D {
+                position: [p_c.x as f32, p_c.y as f32, p_c.z as f32],
+                normal: n_arr,
+                color: c_arr,
+            });
+            vertices.push(Vertex3D {
+                position: [tip.x as f32, tip.y as f32, tip.z as f32],
+                normal: n_arr,
+                color: c_tip,
+            });
+            indices.extend_from_slice(&[base, base + 1, base + 3, base + 1, base + 2, base + 3]);
+        }
+
+        let mut mesh = Mesh3D::new(vertices, indices, Vec::new());
+        mesh.geometry = Arc::new(MeshGeometry {
+            vertices: mesh.vertices().to_vec(),
+            indices: mesh.indices().to_vec(),
+            wire_indices: Vec::new(),
+        });
+        mesh.with_wireframe(None).with_opacity(1.0)
+    };
+
+    let radial_hairs = build_hair_mesh(false);
+    let combed_hairs = build_hair_mesh(true);
+    let hairs_h = scene.add_mesh(radial_hairs);
+
+    let mut pole_ring = Circle::new(0.42)
+        .with_stroke(GOLD, 4.0, 1.0)
+        .shifted(dvec3(0.0, 0.0, radius + 0.05));
+    pole_ring.style.depth_test = true;
+    let ring_h = scene.prepare(pole_ring);
+
+    let mut hud = MathTex::new_or_fallback(
+        r"\text{Hairy Ball Theorem: }\exists\, p \in S^2 \text{ s.t. } v(p) = \mathbf{0}",
+    )
+    .with_color(WHITE)
+    .scaled(0.72)
+    .with_fixed_in_frame(true);
+    hud.to_corner(UL, 0.4);
+    let hud_h = scene.prepare(hud);
+
+    scene.play(Write::new(hud_h).with_duration(1.2));
+    scene.play_all(vec![
+        Box::new(MeshTransform::new(hairs_h, combed_hairs).with_duration(2.2)),
+        Box::new(
+            CameraMove::new()
+                .phi(26.0_f64.to_radians())
+                .theta(25.0_f64.to_radians())
+                .with_duration(2.4),
+        ),
+    ]);
+    scene.begin_ambient_camera_rotation(0.35, 0.0);
+    scene.play(Create::new(ring_h).with_duration(0.8));
+    scene.play(Indicate::new(ring_h).with_color(YELLOW).with_duration(0.8));
+    scene.wait(0.8);
     scene.stop_ambient_camera_rotation();
     scene
 }

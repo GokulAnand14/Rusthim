@@ -1,6 +1,7 @@
 /target/
 .rusthim_cache/
 *.mp4
+!docs/assets/*.mp4
 *.mkv
 *.avi
 *.exe
