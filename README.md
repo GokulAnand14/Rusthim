@@ -6,6 +6,13 @@
 
 Powered by `wgpu` (4× MSAA + Depth), `lyon` parallel Bezier tessellation, `rayon`, `ttf-parser`, `dvisvgm` LaTeX, and `egui` real-time scrubbing & 3D camera orbit.
 
+<p>
+  <a href="docs/AI_AGENT_GUIDE.md"><b>AI Agent Guide</b></a> ·
+  <a href="llms.txt"><code>llms.txt</code></a> ·
+  <a href="AGENTS.md"><code>AGENTS.md</code></a> ·
+  <a href=".agents/skills/math-animation-craft/SKILL.md">3b1b Craft Skill</a>
+</p>
+
 </div>
 
 ---

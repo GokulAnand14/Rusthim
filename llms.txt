@@ -1,0 +1,31 @@
+# Rusthim
+
+> Real-time GPU-accelerated rewrite of Manim in Rust (`wgpu` 4x MSAA + Depth, `lyon` parallel Bezier tessellation, `rayon`, `ttf-parser`, `dvisvgm` LaTeX, `egui` interactive player, triple-buffered FFmpeg MP4/GIF exporter).
+
+Repository: https://github.com/GokulAnand14/Rusthim
+
+## Docs for AI Agents
+
+- [AGENTS.md](AGENTS.md): Workspace architecture, crate boundaries, invariants, and verification commands.
+- [docs/AI_AGENT_GUIDE.md](docs/AI_AGENT_GUIDE.md): Complete `rusthim::prelude::*` API reference, copy-pasteable 2D/3D/plot templates, and gotchas.
+- [.agents/skills/math-animation-craft/SKILL.md](.agents/skills/math-animation-craft/SKILL.md): 3Blue1Brown pedagogy, anti-slop rules, and Kokoro-82M ONNX TTS narration sync (`scripts/kokoro_tts.py`).
+- [README.md](README.md): Showcase gallery, benchmarks vs ManimGX and ManimCE, and quickstart.
+
+## Crate Map
+
+- `crates/rusthim-core/src/lib.rs`: `VMobject`, `VGroup`, `BezierPath`, `CubicBezier`, `PathBuilder`, `Color` palette, 2D shapes, `Mesh3D` (`Surface3D`, `Sphere`, `Torus`, `Cube`, `Prism`, `Cylinder`, `Cone`, `Line3D`, `Arrow3D`), `Camera`, `RateFunc`, `ValueTracker`.
+- `crates/rusthim-anim/src/lib.rs`: Deterministic scrubbable `Scene`, `VHandle`, `MHandle`, `Create`, `Uncreate`, `Write`, `FadeIn`, `FadeOut`, `GrowFromCenter`, `Shift`, `MoveTo`, `Rotate`, `Scale`, `Indicate`, `Circumscribe`, `Flash`, `Transform`, `AnimateValue`, `AnimationGroup`, `MeshFadeIn`, `MeshTransform`, `MeshRotate`, `CameraMove`, `always_redraw`, `add_updater`.
+- `crates/rusthim-text/src/lib.rs`: `Text` (`fontdb` + `ttf-parser`), `SVGMobject` (`usvg`), SHA-256 cached `MathTex` / `Tex` (`latex` + `dvisvgm --no-fonts`).
+- `crates/rusthim-plot/src/lib.rs`: `NumberLine`, `Axes`, `NumberPlane`, `ThreeDAxes`, `DecimalNumber`, `TracedPath`, `smooth_curve_subpath`, `highlight_dot_on_curve`.
+- `crates/rusthim-render/src/lib.rs`: `run_preview`, `export_mp4`, `export_video`, `render_png`, `inspect_scene`, `benchmark_scene`, `RenderQuality`, `EncodePreset`, `VideoEncoder`.
+- `crates/rusthim/src/lib.rs`: Facade re-exporting `rusthim::prelude::*` + `core`, `anim`, `text`, `plot`, `render`.
+- `crates/rusthim-cli/src/main.rs`: `rusthim` CLI (`preview`, `render`, `snapshot`, `inspect`, `bench`, `list`) + 7 demos in `crates/rusthim-cli/src/demos.rs`.
+
+## Quick Mental Model (Differs from Python Manim)
+
+1. Import `use rusthim::prelude::*;`.
+2. Build a `Scene::new("Title")`. Use `scene.prepare(mob)` when an object starts hidden and will enter via `Create` / `Write` / `FadeIn` / `GrowFromCenter`; use `scene.add(mob)` if visible from `t = 0`. Both return a copyable `VHandle` (or `MHandle` for `add_mesh` / `prepare_mesh`).
+3. Play single animations with `scene.play(Create::new(h).with_duration(1.0))` or concurrent animations with `scene.play_all(vec![Box::new(...), Box::new(...)])`.
+4. Position `VMobject`s using fluent or mutating methods (`shift`, `shifted`, `move_to`, `moved_to`, `next_to`, `to_edge`, `to_corner`, `arrange`, `arrange_in_grid`).
+5. Dynamic graphs/labels: register `let vt = scene.register_tracker(0.0);`, rebuild via `scene.always_redraw(...)`, and drive with `AnimateValue::new(vt, target)`.
+6. Always verify layout visually before finishing: `cargo run --release -p rusthim-cli -- inspect --scene <name> --out storyboard.png`.
