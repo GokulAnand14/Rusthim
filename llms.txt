@@ -18,14 +18,24 @@ Repository: https://github.com/GokulAnand14/Rusthim
 - `crates/rusthim-text/src/lib.rs`: `Text` (`fontdb` + `ttf-parser`), `SVGMobject` (`usvg`), SHA-256 cached `MathTex` / `Tex` (`latex` + `dvisvgm --no-fonts`).
 - `crates/rusthim-plot/src/lib.rs`: `NumberLine`, `Axes`, `NumberPlane`, `ThreeDAxes`, `DecimalNumber`, `TracedPath`, `smooth_curve_subpath`, `highlight_dot_on_curve`.
 - `crates/rusthim-render/src/lib.rs`: `run_preview`, `export_mp4`, `export_video`, `render_png`, `inspect_scene`, `benchmark_scene`, `RenderQuality`, `EncodePreset`, `VideoEncoder`.
-- `crates/rusthim/src/lib.rs`: Facade re-exporting `rusthim::prelude::*` + `core`, `anim`, `text`, `plot`, `render`.
-- `crates/rusthim-cli/src/main.rs`: `rusthim` CLI (`preview`, `render`, `snapshot`, `inspect`, `bench`, `list`) + 7 demos in `crates/rusthim-cli/src/demos.rs`.
+- `crates/rusthim-script/src/lib.rs`: Zero-compile Rhai scripting engine (`eval_script_file`, `eval_script_str`, `build_engine`) executing `.rhai` scenes in milliseconds without `cargo`.
+- `crates/rusthim/src/lib.rs`: Facade re-exporting `rusthim::prelude::*` + `core`, `anim`, `text`, `plot`, `render`, `script`.
+- `crates/rusthim-cli/src/main.rs`: `rusthim` CLI (`preview`, `render`, `snapshot`, `inspect`, `bench`, `list`) accepting either `<file.rhai>` (zero compile) or `--scene <name>`.
+
+## Fast Zero-Compile Workflow (DEFAULT FOR AI AGENTS)
+
+Do **not** create a new standalone `Cargo.toml` crate or pass `--release` per scene — compiling 400 crates (`wgpu`, `usvg`, `egui`, `naga`) wastes minutes.
+
+1. Write a standalone `.rhai` script (see `examples/cramers_rule.rhai` and the Rhai API in `docs/AI_AGENT_GUIDE.md`).
+2. Run directly with zero Rust compilation via the installed `rusthim` binary (`cargo install --git https://github.com/GokulAnand14/Rusthim rusthim-cli` once):
+   - `rusthim inspect scene.rhai --out storyboard.png`
+   - `rusthim render scene.rhai --quality high --out out.mp4`
+   - `rusthim preview scene.rhai`
+3. Only drop down to compiled Rust (`use rusthim::prelude::*;`) inside this workspace when writing heavy custom `rayon` simulations — and run `cargo run -p rusthim-cli -- ...` (dev profile keeps `opt-level = 3` on dependencies with fast incremental linking; reserve `--profile dist` for final ThinLTO binaries).
 
 ## Quick Mental Model (Differs from Python Manim)
 
-1. Import `use rusthim::prelude::*;`.
-2. Build a `Scene::new("Title")`. Use `scene.prepare(mob)` when an object starts hidden and will enter via `Create` / `Write` / `FadeIn` / `GrowFromCenter`; use `scene.add(mob)` if visible from `t = 0`. Both return a copyable `VHandle` (or `MHandle` for `add_mesh` / `prepare_mesh`).
-3. Play single animations with `scene.play(Create::new(h).with_duration(1.0))` or concurrent animations with `scene.play_all(vec![Box::new(...), Box::new(...)])`.
-4. Position `VMobject`s using fluent or mutating methods (`shift`, `shifted`, `move_to`, `moved_to`, `next_to`, `to_edge`, `to_corner`, `arrange`, `arrange_in_grid`).
-5. Dynamic graphs/labels: register `let vt = scene.register_tracker(0.0);`, rebuild via `scene.always_redraw(...)`, and drive with `AnimateValue::new(vt, target)`.
-6. Always verify layout visually before finishing: `cargo run --release -p rusthim-cli -- inspect --scene <name> --out storyboard.png`.
+1. `scene.prepare(mob)` registers an initially hidden object (`visible = false`) for `Create` / `Write` / `FadeIn`; `scene.add(mob)` adds it visible at `t = 0`. Both return `VHandle` (or `MHandle` for `add_mesh` / `prepare_mesh`).
+2. Play single animations (`scene.play(Create(h).duration(1.0))` in Rhai, `scene.play(Create::new(h).with_duration(1.0))` in Rust) or parallel arrays (`scene.play([Create(a), Write(b)])` in Rhai, `scene.play_all(...)` in Rust).
+3. Dynamic graphs/labels: `let vt = scene.register_tracker(0.0);` + `scene.always_redraw(|t| ...)` + `AnimateValue`.
+4. Always run `rusthim inspect` and view the storyboard PNG before delivering.

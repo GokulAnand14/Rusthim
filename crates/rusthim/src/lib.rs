@@ -4,6 +4,7 @@ pub use rusthim_anim as anim;
 pub use rusthim_core as core;
 pub use rusthim_plot as plot;
 pub use rusthim_render as render;
+pub use rusthim_script as script;
 pub use rusthim_text as text;
 
 pub mod prelude {

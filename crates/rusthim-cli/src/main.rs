@@ -1,15 +1,19 @@
 mod demos;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use rusthim::render::{
     EncodePreset, ExportOptions, RenderQuality, VideoEncoder, benchmark_scene, export_video,
     inspect_scene, render_png, run_preview,
 };
+use rusthim::script::eval_script_file;
 
 #[derive(Parser)]
-#[command(name = "rusthim", about = "Real-time GPU-accelerated Manim engine in Rust")]
+#[command(
+    name = "rusthim",
+    about = "Real-time GPU-accelerated Manim engine in Rust (supports built-in scenes & zero-compile .rhai scripts)"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
@@ -76,11 +80,15 @@ impl From<EncoderArg> for VideoEncoder {
 enum Commands {
     /// Launch the interactive real-time GPU preview window
     Preview {
+        /// Scene name or path to a .rhai script
+        target: Option<String>,
         #[arg(short, long, default_value = "showcase")]
         scene: String,
     },
-    /// Render a scene headlessly to MP4 or GIF via GPU + FFmpeg
+    /// Render a scene or .rhai script headlessly to MP4 or GIF via GPU + FFmpeg
     Render {
+        /// Scene name or path to a .rhai script
+        target: Option<String>,
         #[arg(short, long, default_value = "showcase")]
         scene: String,
         #[arg(short, long, default_value = "output.mp4")]
@@ -96,6 +104,8 @@ enum Commands {
     },
     /// Render a single frame PNG snapshot at timestamp `time`
     Snapshot {
+        /// Scene name or path to a .rhai script
+        target: Option<String>,
         #[arg(short, long, default_value = "showcase")]
         scene: String,
         #[arg(short, long, default_value_t = 2.0)]
@@ -109,6 +119,8 @@ enum Commands {
     },
     /// Generate a storyboard PNG and check 2D layout diagnostics
     Inspect {
+        /// Scene name or path to a .rhai script
+        target: Option<String>,
         #[arg(short, long, default_value = "showcase")]
         scene: String,
         #[arg(short, long, default_value = "storyboard.png")]
@@ -120,6 +132,8 @@ enum Commands {
     },
     /// Benchmark headless CPU evaluation + GPU MSAA rendering throughput
     Bench {
+        /// Scene name or path to a .rhai script
+        target: Option<String>,
         #[arg(short, long, default_value = "showcase")]
         scene: String,
         #[arg(short, long, default_value_t = 300)]
@@ -133,12 +147,23 @@ enum Commands {
     List,
 }
 
-fn load_scene_or_exit(name: &str) -> rusthim::prelude::Scene {
-    match demos::build_scene(name) {
+fn load_scene_or_exit(target: Option<&str>, fallback: &str) -> rusthim::prelude::Scene {
+    let spec = target.unwrap_or(fallback);
+    let p = Path::new(spec);
+    if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("rhai")) || p.exists() {
+        match eval_script_file(p) {
+            Ok(s) => return s,
+            Err(e) => {
+                eprintln!("Script error in '{}': {e}", p.display());
+                std::process::exit(1);
+            }
+        }
+    }
+    match demos::build_scene(spec) {
         Some(s) => s,
         None => {
             eprintln!(
-                "Unknown scene '{name}'. Available: {}",
+                "Unknown scene or missing script '{spec}'. Built-in scenes: {}",
                 demos::scene_names().join(", ")
             );
             std::process::exit(1);
@@ -149,24 +174,26 @@ fn load_scene_or_exit(name: &str) -> rusthim::prelude::Scene {
 fn main() {
     let cli = Cli::parse();
     let cmd = cli.command.unwrap_or(Commands::Preview {
+        target: None,
         scene: "showcase".to_string(),
     });
 
     match cmd {
         Commands::List => {
-            println!("Available scenes:");
+            println!("Available built-in scenes (or pass any .rhai script path):");
             for name in demos::scene_names() {
                 println!("  - {name}");
             }
         }
-        Commands::Preview { scene } => {
-            let s = load_scene_or_exit(&scene);
+        Commands::Preview { target, scene } => {
+            let s = load_scene_or_exit(target.as_deref(), &scene);
             if let Err(e) = run_preview(s) {
                 eprintln!("Preview error: {e}");
                 std::process::exit(1);
             }
         }
         Commands::Render {
+            target,
             scene,
             out,
             quality,
@@ -174,7 +201,7 @@ fn main() {
             encoder,
             crf,
         } => {
-            let s = load_scene_or_exit(&scene);
+            let s = load_scene_or_exit(target.as_deref(), &scene);
             println!("Rendering '{}' to {}...", s.name, out.display());
             let opts = ExportOptions {
                 quality: quality.into(),
@@ -205,13 +232,14 @@ fn main() {
             }
         }
         Commands::Snapshot {
+            target,
             scene,
             time,
             out,
             width,
             height,
         } => {
-            let s = load_scene_or_exit(&scene);
+            let s = load_scene_or_exit(target.as_deref(), &scene);
             if let Err(e) = render_png(&s, time, &out, width, height) {
                 eprintln!("Snapshot failed: {e}");
                 std::process::exit(1);
@@ -226,12 +254,13 @@ fn main() {
             );
         }
         Commands::Inspect {
+            target,
             scene,
             out,
             tile_width,
             tile_height,
         } => {
-            let s = load_scene_or_exit(&scene);
+            let s = load_scene_or_exit(target.as_deref(), &scene);
             match inspect_scene(&s, &out, tile_width, tile_height) {
                 Ok(rep) => {
                     println!(
@@ -257,12 +286,13 @@ fn main() {
             }
         }
         Commands::Bench {
+            target,
             scene,
             frames,
             width,
             height,
         } => {
-            let s = load_scene_or_exit(&scene);
+            let s = load_scene_or_exit(target.as_deref(), &scene);
             println!(
                 "Benchmarking '{}' ({} frames @ {}x{})...",
                 s.name, frames, width, height

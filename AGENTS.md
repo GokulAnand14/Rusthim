@@ -10,9 +10,10 @@ Rusthim is a Cargo workspace (`edition = "2024"`) organized into strict dependen
 rusthim-core  (math, Beziers, VMobject/VGroup, shapes, Mesh3D, Camera, RateFunc, ValueTracker)
    ├── rusthim-anim   (Scene timeline, VHandle/MHandle, animations, updaters, always_redraw)
    ├── rusthim-text   (fontdb+ttf-parser Text, usvg SVGMobject, cached latex+dvisvgm MathTex/Tex)
-   └── rusthim-plot   (NumberLine, Axes, NumberPlane, ThreeDAxes, DecimalNumber, TracedPath)
+   ├── rusthim-plot   (NumberLine, Axes, NumberPlane, ThreeDAxes, DecimalNumber, TracedPath)
+   ├── rusthim-script (Zero-compile Rhai scripting engine for `.rhai` scenes)
           └── rusthim-render (wgpu 30 4x MSAA renderer, lyon+rayon tessellator, egui player, FFmpeg exporter)
-                 └── rusthim (facade + prelude) -> rusthim-cli (CLI + 7 built-in demos)
+                 └── rusthim (facade + prelude) -> rusthim-cli (CLI + 7 built-in demos + .rhai runner)
 ```
 
 ## Critical Invariants & Gotchas
@@ -30,18 +31,21 @@ rusthim-core  (math, Beziers, VMobject/VGroup, shapes, Mesh3D, Camera, RateFunc,
 ## Build, Test & Verification Commands
 
 ```powershell
+# Preferred zero-compile workflow for scene authoring (instant startup via installed rusthim CLI)
+rusthim inspect examples/cramers_rule.rhai --out storyboard.png
+rusthim render  examples/cramers_rule.rhai --quality high --out cramer.mp4
+rusthim preview examples/cramers_rule.rhai
+
+# Install / update global rusthim binary (once)
+cargo install --path crates/rusthim-cli --force
+
 # Unit tests across all workspace crates
 cargo test --workspace
 
-# Run built-in scene in interactive GPU preview (Space: play/pause, Drag: 3D orbit, Scroll: zoom)
-cargo run --release -p rusthim-cli -- preview --scene showcase
+# Fast incremental dev run (dependencies keep opt-level=3, workspace links fast without LTO)
+cargo run -p rusthim-cli -- inspect --scene showcase --out storyboard.png
 
-# Storyboard & 2D layout audit (must report 0 unintended issues)
-cargo run --release -p rusthim-cli -- inspect --scene showcase --out storyboard.png
-
-# Export 1080p60 MP4 or GIF
+# Full release render / benchmark (reserve `--profile dist` for final ThinLTO distribution binaries)
 cargo run --release -p rusthim-cli -- render --scene hairy_ball --quality high --out hairy_ball.mp4
-
-# Headless 1080p GPU benchmark
 cargo run --release -p rusthim-cli -- bench --scene showcase --frames 300
 ```

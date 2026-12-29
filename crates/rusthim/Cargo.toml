@@ -10,4 +10,5 @@ rusthim-anim = { path = "../rusthim-anim" }
 rusthim-text = { path = "../rusthim-text" }
 rusthim-plot = { path = "../rusthim-plot" }
 rusthim-render = { path = "../rusthim-render" }
+rusthim-script = { path = "../rusthim-script" }
 glam.workspace = true

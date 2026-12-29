@@ -6,15 +6,22 @@ For visual craft, 3Blue1Brown pedagogy, and optional **Kokoro-82M ONNX TTS** voi
 
 ---
 
-## 1. Prerequisites & Quick Setup
+## 1. Prerequisites & Zero-Compile Setup (Read First!)
 
-- **Rust toolchain**: `cargo` / `rustc` (edition `2024`, tested on `rustc 1.98.0`).
-- **FFmpeg** (`ffmpeg` in `PATH`): required for `export_mp4` / `export_video` (`.mp4`, `.gif`).
-- **LaTeX + dvisvgm** (`latex`, `dvisvgm` in `PATH`): optional; required for `MathTex` / `Tex` vector typesetting (cached under `.rusthim_cache/tex/`). Use `MathTex::new_or_fallback(...)` for safe fallback to system `Text`.
+> **IMPORTANT FOR AI AGENTS**: Never spin up a brand-new standalone `Cargo.toml` crate with `--release` just to render one scene—that recompiles ~400 dependencies (`wgpu`, `usvg`, `egui`, `naga`).
+> Instead, write a **zero-compile `.rhai` script** and execute it directly with the `rusthim` CLI (`<50 ms` startup, zero Rust compilation!).
 
-Add `rusthim` in a Cargo project or add a new scene function in [`crates/rusthim-cli/src/demos.rs`](../crates/rusthim-cli/src/demos.rs) and register it in `scene_names()` + `build_scene()`.
+- **Zero-compile CLI (Recommended)**: Install `rusthim` once (`cargo install --git https://github.com/GokulAnand14/Rusthim rusthim-cli` or `cargo install --path crates/rusthim-cli --force`), then write any `scene.rhai` and run:
+  ```powershell
+  rusthim inspect scene.rhai --out storyboard.png
+  rusthim render  scene.rhai --quality high --out scene.mp4
+  rusthim preview scene.rhai
+  ```
+- **Rust scene development (heavy custom `rayon` sims)**: Author inside the workspace (`crates/rusthim-cli/src/demos.rs` or an example) and run `cargo run -p rusthim-cli -- ...` (`[profile.dev.package."*"] opt-level = 3` keeps runtime GPU/CPU fast while skipping per-edit LTO).
+- **FFmpeg** (`ffmpeg` in `PATH`): required for `render` / `export_mp4` (`.mp4`, `.gif`).
+- **LaTeX + dvisvgm** (`latex`, `dvisvgm` in `PATH`): optional; required for `MathTex` / `Tex` vector typesetting (cached under `.rusthim_cache/tex/`). Use `MathTex::new_or_fallback(...)` (`MathTex(...)` in Rhai) for safe fallback to system `Text`.
 
-Always start a Rust file with:
+Always start a compiled Rust file with:
 
 ```rust
 use rusthim::prelude::*;
@@ -123,11 +130,33 @@ use rusthim::render::{RenderQuality, export_mp4, inspect_scene, render_png, run_
 - Scene camera helpers: `scene.set_camera_orientation(phi, theta, gamma)`, `scene.begin_ambient_camera_rotation(theta_rate, phi_rate)`, `scene.stop_ambient_camera_rotation()`.
 
 ### Colors
-`BLUE`, `BLUE_A`..`BLUE_E`, `TEAL`, `TEAL_A`..`TEAL_E`, `GREEN`, `GREEN_A`..`GREEN_E`, `YELLOW`, `YELLOW_A`..`YELLOW_E`, `GOLD`, `GOLD_A`..`GOLD_E`, `RED`, `RED_A`..`RED_E`, `MAROON`, `MAROON_A`..`MAROON_E`, `PURPLE`, `PURPLE_A`..`PURPLE_E`, `GRAY`, `GRAY_A`..`GRAY_E`, `WHITE`, `BLACK`, `ORANGE`, `PINK`, `LIGHT_PINK`, `BG_DARK`, `TRANSPARENT`, `Color::from_hex("#58C4DD")`, `color.with_alpha(0.5)`, `color.lerp(other, t)`.
+`BLUE`, `BLUE_A`..`BLUE_E`, `TEAL`, `TEAL_A`..`TEAL_E`, `GREEN`, `GREEN_A`..`GREEN_E`, `YELLOW`, `YELLOW_A`..`YELLOW_E`, `GOLD`, `GOLD_A`..`GOLD_E`, `RED`, `RED_A`..`RED_E`, `GRAY`, `GRAY_A`..`GRAY_E`, `MAROON`, `PURPLE`, `PINK`, `ORANGE`, `WHITE`, `BLACK`, `BG_DARK`, `TRANSPARENT`, `Color::from_hex("#58C4DD")` (`hex("#58C4DD")` in Rhai), `color.with_alpha(0.5)`, `color.lerp(other, t)`.
 
 ---
 
-## 4. Verified Starter Templates
+## 4. Zero-Compile Rhai Scripting (`*.rhai`)
+
+See [`examples/cramers_rule.rhai`](../examples/cramers_rule.rhai) for a full 3b1b worked example. Scripts automatically receive a pre-bound `scene` plus `ORIGIN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `UL`, `UR`, `DL`, `DR`, `PI`, `TAU`, `DEGREES`, and all color constants above.
+
+- **Vectors & Math**: `vec2(x, y)`, `dvec3(x, y, z)`, `+`, `-`, `*`, `/`, `.x/.y/.z`, `sin`, `cos`, `tan`, `sqrt`, `exp`, `abs`, `pow`, `clamp`, `to_radians`, `to_degrees`.
+- **Shapes & Text**: `Circle(r)`, `Dot(p)`, `Dot(p, r)`, `Square(s)`, `Rectangle(w, h)`, `RoundedRectangle(w, h, r)`, `Triangle(r)`, `RegularPolygon(n, r)`, `Polygon([p0, ...])`, `Star(n, ro, ri)`, `Arc(r, a0, da)`, `Sector(ri, ro, a0, da)`, `Annulus(ri, ro)`, `Line(a, b)`, `DashedLine(a, b, dash, gap)`, `Arrow(a, b)`, `DoubleArrow(a, b, tip)`, `Vector(d)`, `Brace(target, dir, buff)`, `SurroundingRectangle(target, buff, color)`, `BackgroundRectangle(target, buff, color, op)`, `Underline(target, buff, color)`, `Cross(target, color)`, `VGroup([...])`, `Text(s)`, `Text(s, size)`, `MathTex(tex)`, `Tex(tex)`, `SVG(path_or_xml)`, `DecimalNumber(val, prec, size, color)`.
+- **Styling & Layout**: `.with_color(c)`, `.with_fill(c, op)`, `.with_stroke(c, w, op)`, `.with_opacity(op)`, `.with_z_index(z)`, `.with_fixed_in_frame(true)`, `.with_name("axes")`, `.shifted(d)`, `.scaled(s)`, `.rotated(a)`, `.moved_to(p)`, `.with_to_edge(edge, buff)`, `.with_next_to(target, dir, buff)`, `.with_arranged(dir, buff)`, plus mutators `.shift/.scale/.rotate/.move_to/.next_to/.align_to/.to_edge/.to_corner/.arrange/.arrange_in_grid`.
+- **Plots & 3D**: `Axes(x0, x1, xs, y0, y1, ys).with_lengths(xl, yl).with_center(p).with_numbers(true)` -> `.vmobject()`, `.c2p(x, y)`, `.plot(fn, x0, x1, n, c)`, `.get_area(...)`, `.get_riemann(...)`, `.get_tangent(...)`, `.highlight_dot(x, y)`; `NumberPlane(...)` -> `.build_subdivided(n)`, `.warped(fn)`; `ThreeDAxes(...)`, `Sphere`, `Torus`, `Cube`, `Cylinder`, `Cone`, `Line3D`, `Arrow3D`, `Surface3D`.
+- **Animations & Scene**: `scene.prepare(m)`, `scene.add(m)`, `scene.prepare_mesh(m)`, `scene.add_mesh(m)`, `scene.play(anim)` or `scene.play([a1, a2])`, `scene.wait(s)`, `scene.register_tracker(v)`, `scene.always_redraw(|t| ...)`. Animations: `Create(h)`, `Write(h)`, `FadeIn(h)`, `FadeOut(h)`, `GrowFromCenter(h)`, `SpinIn(h)`, `Shift(h, d)`, `MoveTo(h, p)`, `Rotate(h, a)`, `Scale(h, s)`, `Indicate(h)` / `Indicate(h, c)`, `Circumscribe(h)`, `Flash(h)`, `Transform(h, target)`, `ReplacementTransform(a, b)`, `AnimateValue(vt, target)`, `MeshFadeIn(mh)`, `MeshTransform(mh, target)`, `MeshRotate(mh, a, axis)`, `CameraMove().phi(p).theta(t)` — all support `.duration(secs)` and `.rate("smooth"|"linear"|"there_and_back"|...)`.
+
+```rhai
+scene.set_background(hex("#0B0E14"));
+let c = scene.prepare(Circle(1.4).with_fill(BLUE, 0.35).with_stroke(BLUE_B, 4.0, 1.0));
+let eq = scene.prepare(MathTex("e^{i\\pi} + 1 = 0").with_color(TEAL_A).with_to_edge(UP, 0.5));
+scene.play([Create(c).duration(1.0), Write(eq).duration(1.0)]);
+scene.wait(0.4);
+scene.play(Transform(c, Square(2.3).with_fill(TEAL, 0.4)).duration(1.2));
+scene.play(Indicate(eq, GOLD).duration(0.8));
+```
+
+---
+
+## 5. Verified Rust Starter Templates
 
 ### Template A: 2D Geometry + LaTeX Morph
 ```rust
@@ -234,11 +263,11 @@ pub fn build_3d_scene() -> Scene {
 
 ---
 
-## 5. CLI Reference (`rusthim-cli`)
+## 6. CLI Reference (`rusthim-cli`)
 
 - `rusthim list` — list built-in scenes (`showcase`, `calculus`, `fourier`, `warp`, `surface3d`, `lorenz`, `hairy_ball`).
-- `rusthim preview --scene <name>` — open interactive `winit` + `egui` window (scrub, step, speed, 3D orbit/pan/zoom).
-- `rusthim render --scene <name> --quality <low|medium|high|ultra> --preset <ultrafast|superfast|veryfast|fast|medium> --encoder <auto|libx264|nvenc> --out <file.mp4|file.gif>` — headless GPU render.
-- `rusthim inspect --scene <name> --out storyboard.png` — render segment-end storyboard + 2D overlap/bounds diagnostics.
-- `rusthim snapshot --scene <name> --time <secs> --out frame.png` — render single 1080p PNG frame.
-- `rusthim bench --scene <name> --frames 300 --width 1920 --height 1080` — measure raw eval + GPU throughput.
+- `rusthim preview [file.rhai] [--scene <name>]` — open interactive `winit` + `egui` window (scrub, step, speed, 3D orbit/pan/zoom).
+- `rusthim render [file.rhai] [--scene <name>] --quality <low|medium|high|ultra> --preset <ultrafast|superfast|veryfast|fast|medium> --encoder <auto|libx264|nvenc> --out <file.mp4|file.gif>` — headless GPU render.
+- `rusthim inspect [file.rhai] [--scene <name>] --out storyboard.png` — render segment-end storyboard + 2D overlap/bounds diagnostics.
+- `rusthim snapshot [file.rhai] [--scene <name>] --time <secs> --out frame.png` — render single 1080p PNG frame.
+- `rusthim bench [file.rhai] [--scene <name>] --frames 300 --width 1920 --height 1080` — measure raw eval + GPU throughput.

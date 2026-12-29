@@ -43,10 +43,11 @@ Write mathematical animations that feel **authored by a thoughtful teacher**, no
    - Write beat narration JSON and synthesize audio + exact durations with [kokoro_tts.py](./scripts/kokoro_tts.py).
    - Use the generated `timings.json` so each `play` + `wait` sequence matches `total_beat_s` cleanly.
 3. **Author the Scene**:
+   - **In Rusthim, default to a zero-compile `.rhai` script** (`rusthim inspect my_scene.rhai`, `rusthim render my_scene.rhai`) instead of spawning a new Cargo crate with `--release`. Only author Rust code directly inside the workspace when you need custom `rayon` physics/3D loops.
    - Read [3b1b_patterns.md](./references/3b1b_patterns.md) for concrete Rusthim and Manim idioms (context dimming, `ValueTracker` coupling, conformal warps, 3D choreography).
 4. **Inspect & Audit Pixels**:
-   - Run `rusthim inspect --scene <name> --out storyboard.png` (or `manimgx inspect` / PNG snapshots).
+   - Run `rusthim inspect my_scene.rhai --out storyboard.png` (or `rusthim inspect --scene <name> --out storyboard.png` / `manimgx inspect`).
    - Open the storyboard/PNG frames visually and fix any overlap, clipping, or unreadable text before finishing.
 5. **Render & Mux Audio (if narrated)**:
-   - Export 1080p60 MP4 (`rusthim render --scene <name> --quality high --out out.mp4`).
+   - Export 1080p60 MP4 (`rusthim render my_scene.rhai --quality high --out out.mp4` or `--scene <name>`).
    - Mux TTS track: `python scripts/kokoro_tts.py mux --video out.mp4 --audio narration_full.wav --out out_narrated.mp4`.

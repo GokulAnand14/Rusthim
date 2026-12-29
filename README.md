@@ -131,6 +131,16 @@ cargo run --release -p rusthim-cli -- inspect --scene showcase --out storyboard.
 cargo run --release -p rusthim-cli -- bench --scene hairy_ball --frames 300
 ```
 
+### Zero-Compile `.rhai` Scripting (Instant Iteration)
+
+Install `rusthim` once (`cargo install --path crates/rusthim-cli --force`), then inspect, preview, or render `.rhai` scene scripts from any folder with zero Rust compilation (`<50 ms` startup):
+
+```powershell
+rusthim inspect examples/cramers_rule.rhai --out storyboard.png
+rusthim render  examples/cramers_rule.rhai --quality high --out cramer.mp4
+rusthim preview examples/cramers_rule.rhai
+```
+
 ### Rust API Example
 
 ```rust
@@ -162,5 +172,6 @@ fn main() {
 | [`rusthim-text`](crates/rusthim-text) | `Text` (`fontdb` + `ttf-parser`), `SVGMobject` (`usvg`), SHA-256 cached `latex` + `dvisvgm` (`MathTex`, `Tex`) |
 | [`rusthim-plot`](crates/rusthim-plot) | `NumberLine`, `Axes`, `NumberPlane`, `ThreeDAxes`, Catmull-Rom curves, Riemann rectangles, areas, `DecimalNumber`, `TracedPath` |
 | [`rusthim-render`](crates/rusthim-render) | `wgpu` 4× MSAA 2D/3D GPU renderer, decoupled fill/stroke `lyon`+`rayon` cache, `winit`+`egui` player, triple-buffered FFmpeg exporter, `inspect` |
+| [`rusthim-script`](crates/rusthim-script) | Zero-compile Rhai scripting engine (`eval_script_file` / `eval_script_str`) for instant `.rhai` scene iteration |
 | [`rusthim`](crates/rusthim) | Ergonomic `rusthim::prelude::*` facade crate |
-| [`rusthim-cli`](crates/rusthim-cli) | `rusthim` binary (`preview`, `render`, `snapshot`, `inspect`, `bench`, `list`) + 7 showcase scenes |
+| [`rusthim-cli`](crates/rusthim-cli) | `rusthim` binary (`preview`, `render`, `snapshot`, `inspect`, `bench`, `list`) + 7 showcase scenes + `.rhai` runner |
